@@ -1,13 +1,11 @@
 'use client'
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { DayFocus } from '@/core/types/api'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   addDayExercise,
   createDay,
   createRoutine,
   deleteDay,
-  fetchCompatibleExercises,
   fetchRoutine,
   fetchRoutines,
   removeDayExercise,
@@ -30,14 +28,6 @@ export function useRoutines(includeArchived: boolean) {
 
 export function useRoutine(routineId: string) {
   return useQuery({ queryKey: routinesKeys.detail(routineId), queryFn: () => fetchRoutine(routineId) })
-}
-
-export function useCompatibleExercises(focus: DayFocus, q: string, page: number) {
-  return useQuery({
-    queryKey: routinesKeys.pickerResults(focus, q, page),
-    queryFn: () => fetchCompatibleExercises(focus, q, page),
-    placeholderData: keepPreviousData,
-  })
 }
 
 /** Mutación que invalida todo lo de rutinas al terminar. */

@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useState } from 'react'
 import { Badge, Card, EmptyState, PageHeader } from 'virgo'
 import { UiPagination } from '@/core/components/ui/UiPagination'
@@ -26,7 +27,8 @@ export function SessionHistory() {
           <ul className={query.isPlaceholderData ? 'flex flex-col gap-3 opacity-60' : 'flex flex-col gap-3'}>
             {query.data?.items.map((session) => (
               <li key={session.id}>
-                <Card>
+                <Link href={`/progreso/sesion/${session.id}`} className="block focus-visible:outline-2 focus-visible:outline-accent">
+                <Card className="transition hover:bg-surface-2">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="truncate font-semibold">{session.day_name}</p>
@@ -43,6 +45,7 @@ export function SessionHistory() {
                     <Badge>{formatNumber(session.total_volume_kg)} kg de volumen</Badge>
                   </div>
                 </Card>
+                </Link>
               </li>
             ))}
           </ul>
