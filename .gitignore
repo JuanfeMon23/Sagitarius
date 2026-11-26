@@ -1,0 +1,14 @@
+.claude/
+AGENTS.md
+CLAUDE.md
+.env
+.env.*
+!.env.example
+node_modules/
+.next/
+dist/
+__pycache__/
+.venv/
+*.pyc
+.pytest_cache/
+coverage/
