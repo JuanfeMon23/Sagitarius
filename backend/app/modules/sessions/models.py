@@ -77,6 +77,11 @@ class WorkoutSession(UUIDv7PK, Timestamps, Base):
 
 
 class SessionExercise(UUIDv7PK, Timestamps, Base):
+    """An exercise of a session with its own editable copy (template) of the day plan targets.
+
+    Target columns are NULL for exercises added on the fly or without a plan.
+    """
+
     __tablename__ = "session_exercises"
     __table_args__ = (
         Index("ix_session_exercises_session_id", "session_id"),
@@ -88,6 +93,21 @@ class SessionExercise(UUIDv7PK, Timestamps, Base):
             deferrable=True,
             initially="DEFERRED",
         ),
+        CheckConstraint("target_sets IS NULL OR target_sets > 0", name="target_sets_positive"),
+        CheckConstraint(
+            "target_reps_min IS NULL OR target_reps_min > 0", name="target_reps_min_positive"
+        ),
+        CheckConstraint(
+            "target_reps_min IS NULL OR target_reps_max IS NULL "
+            "OR target_reps_min <= target_reps_max",
+            name="target_reps_range",
+        ),
+        CheckConstraint(
+            "target_weight_kg IS NULL OR target_weight_kg >= 0", name="target_weight_non_negative"
+        ),
+        CheckConstraint(
+            "rest_seconds IS NULL OR rest_seconds >= 0", name="rest_seconds_non_negative"
+        ),
     )
 
     session_id: Mapped[uuid.UUID] = mapped_column(
@@ -97,6 +117,12 @@ class SessionExercise(UUIDv7PK, Timestamps, Base):
         UUID(as_uuid=True), ForeignKey("exercises.id", ondelete="RESTRICT")
     )
     position: Mapped[int] = mapped_column(SmallInteger)
+    target_sets: Mapped[int | None] = mapped_column(SmallInteger)
+    target_reps_min: Mapped[int | None] = mapped_column(SmallInteger)
+    target_reps_max: Mapped[int | None] = mapped_column(SmallInteger)
+    target_weight_kg: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
+    rest_seconds: Mapped[int | None] = mapped_column(SmallInteger)
+    notes: Mapped[str | None] = mapped_column(Text)
 
 
 class SetLog(UUIDv7PK, Timestamps, Base):
