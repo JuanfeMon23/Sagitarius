@@ -14,6 +14,9 @@ const NAV_ITEMS: readonly AppShellNavItem[] = [
 export function AppFrame({ children }: { children: ReactNode }) {
   return (
     <AppShell navItems={NAV_ITEMS} brand="Sagitarius" sidebarFooter={<ThemeToggle />}>
+      <div className="flex justify-end px-4 pt-3 md:hidden">
+        <ThemeToggle />
+      </div>
       <div className="mx-auto flex max-w-3xl flex-col gap-5 p-4 pb-24 md:p-8">{children}</div>
     </AppShell>
   )
