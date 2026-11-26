@@ -202,3 +202,46 @@ async def test_history_lists_sessions_newest_first_with_totals(api, client, crea
     assert body["items"][1]["set_count"] == 2
     assert body["items"][1]["total_volume_kg"] == 1000
     assert body["items"][1]["exercise_count"] == 1
+
+
+async def test_session_targets_are_a_copy_that_can_be_edited_without_touching_the_routine(
+    api, client, create_exercise
+):
+    squat = await create_exercise("Sentadilla", Region.LOWER)
+    plan = await api.build_leg_day(squat)
+    session, session_exercise_id = await api.start_session_and_get_first_exercise(plan["day_id"])
+
+    patched = await client.patch(
+        f"{SESSIONS}/{session['id']}/exercises/{session_exercise_id}",
+        json={"target_sets": 5, "target_weight_kg": 100, "notes": "subir"},
+    )
+    invalid = await client.patch(
+        f"{SESSIONS}/{session['id']}/exercises/{session_exercise_id}",
+        json={"target_reps_min": 20},
+    )
+    routine = (await client.get(f"/api/v1/routines/{plan['routine_id']}")).json()
+    detail = (await client.get(f"{SESSIONS}/{session['id']}")).json()
+
+    assert patched.status_code == 200
+    assert patched.json()["target"]["target_sets"] == 5
+    assert patched.json()["target"]["target_reps_min"] == 8
+    assert invalid.status_code == 422
+    assert detail["exercises"][0]["target"]["target_weight_kg"] == 100
+    assert routine["days"][0]["exercises"][0]["target_sets"] == 3
+    assert routine["days"][0]["exercises"][0]["target_weight_kg"] is None
+
+
+async def test_session_target_does_not_follow_later_plan_edits(api, client, create_exercise):
+    squat = await create_exercise("Sentadilla", Region.LOWER)
+    plan = await api.build_leg_day(squat)
+    session, _ = await api.start_session_and_get_first_exercise(plan["day_id"])
+    routine = (await client.get(f"/api/v1/routines/{plan['routine_id']}")).json()
+    day_exercise_id = routine["days"][0]["exercises"][0]["id"]
+
+    await client.patch(
+        f"/api/v1/routines/{plan['routine_id']}/days/{plan['day_id']}/exercises/{day_exercise_id}",
+        json={"target_sets": 9},
+    )
+    detail = (await client.get(f"{SESSIONS}/{session['id']}")).json()
+
+    assert detail["exercises"][0]["target"]["target_sets"] == 3

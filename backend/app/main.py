@@ -5,6 +5,7 @@ from app.core.config import get_settings
 from app.core.exceptions import register_exception_handlers
 from app.modules.exercises.router import router as exercises_router
 from app.modules.progress.router import router as progress_router
+from app.modules.progress.router import template_router
 from app.modules.routines.router import router as routines_router
 from app.modules.sessions.router import router as sessions_router
 from app.modules.sessions.router import sets_router
@@ -27,6 +28,7 @@ def create_app() -> FastAPI:
         sessions_router,
         sets_router,
         progress_router,
+        template_router,
     ):
         api_v1.include_router(router)
     app.include_router(api_v1)

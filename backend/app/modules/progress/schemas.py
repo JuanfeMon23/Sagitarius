@@ -3,8 +3,9 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
-from app.core.schemas import KilogramsTotal
+from app.core.schemas import KilogramsTotal, WeightKg
 from app.modules.exercises import ExerciseSummary
+from app.modules.routines import DayFocus
 from app.modules.sessions import Feeling, SetRead
 
 
@@ -44,3 +45,36 @@ class DayProgressRead(BaseModel):
     day_name: str
     target_sets: int
     sessions: list[DaySessionPoint]
+
+
+class TemplateLastSet(BaseModel):
+    set_number: int
+    reps: int
+    weight_kg: WeightKg
+    feeling: Feeling
+    comment: str | None
+
+
+class TemplateLastTime(BaseModel):
+    session_id: uuid.UUID
+    started_at: datetime
+    sets: list[TemplateLastSet]
+
+
+class TemplateExercise(BaseModel):
+    exercise: ExerciseSummary
+    position: int
+    target_sets: int
+    target_reps_min: int
+    target_reps_max: int
+    target_weight_kg: WeightKg | None
+    rest_seconds: int
+    notes: str | None
+    last: TemplateLastTime | None
+
+
+class DayTemplateRead(BaseModel):
+    routine_day_id: uuid.UUID
+    day_name: str
+    day_focus: DayFocus
+    exercises: list[TemplateExercise]

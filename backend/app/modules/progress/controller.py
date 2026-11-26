@@ -7,9 +7,13 @@ from app.modules.progress.repository import ProgressRepository
 from app.modules.progress.schemas import (
     DayProgressRead,
     DaySessionPoint,
+    DayTemplateRead,
     ExerciseProgressRead,
     ExerciseSessionPoint,
     LastTimeRead,
+    TemplateExercise,
+    TemplateLastSet,
+    TemplateLastTime,
 )
 from app.modules.sessions import Feeling, SetLog, SetRead, WorkoutSession
 
@@ -82,4 +86,40 @@ class ProgressController:
                 )
                 for workout_session, sets_done, volume in rows
             ],
+        )
+
+    async def get_day_template(self, routine_id: uuid.UUID, day_id: uuid.UUID) -> DayTemplateRead:
+        """Day plan as a form template, each exercise with its last-time sets."""
+        day = await self.repository.get_day_of_routine(routine_id, day_id)
+        plan = await self.repository.list_day_plan(day.id)
+        exercises = []
+        for day_exercise, exercise in plan:
+            last = await self.get_last_time(exercise.id)
+            exercises.append(
+                TemplateExercise(
+                    exercise=ExerciseSummary.model_validate(exercise),
+                    position=day_exercise.position,
+                    target_sets=day_exercise.target_sets,
+                    target_reps_min=day_exercise.target_reps_min,
+                    target_reps_max=day_exercise.target_reps_max,
+                    target_weight_kg=day_exercise.target_weight_kg,
+                    rest_seconds=day_exercise.rest_seconds,
+                    notes=day_exercise.notes,
+                    last=None
+                    if last.session_id is None
+                    else TemplateLastTime(
+                        session_id=last.session_id,
+                        started_at=last.started_at,
+                        sets=[
+                            TemplateLastSet.model_validate(set_read, from_attributes=True)
+                            for set_read in last.sets
+                        ],
+                    ),
+                )
+            )
+        return DayTemplateRead(
+            routine_day_id=day.id,
+            day_name=day.name,
+            day_focus=day.focus,
+            exercises=exercises,
         )

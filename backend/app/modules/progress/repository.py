@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from sqlalchemy import func, select
 
+from app.core.exceptions import NotFoundError
 from app.core.repository import BaseRepository
 from app.modules.exercises import Exercise
 from app.modules.routines import RoutineDay, RoutineDayExercise
@@ -87,3 +88,20 @@ class ProgressRepository(BaseRepository):
             .order_by(WorkoutSession.started_at, WorkoutSession.id)
         )
         return [tuple(row) for row in rows.all()]
+
+    async def get_day_of_routine(self, routine_id: uuid.UUID, day_id: uuid.UUID) -> RoutineDay:
+        day = await self.session.scalar(
+            select(RoutineDay).where(RoutineDay.id == day_id, RoutineDay.routine_id == routine_id)
+        )
+        if day is None:
+            raise NotFoundError("Día no encontrado")
+        return day
+
+    async def list_day_plan(self, day_id: uuid.UUID) -> list[tuple[RoutineDayExercise, Exercise]]:
+        rows = await self.session.execute(
+            select(RoutineDayExercise, Exercise)
+            .join(Exercise, Exercise.id == RoutineDayExercise.exercise_id)
+            .where(RoutineDayExercise.day_id == day_id)
+            .order_by(RoutineDayExercise.position)
+        )
+        return [(day_exercise, exercise) for day_exercise, exercise in rows.all()]

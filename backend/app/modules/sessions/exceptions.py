@@ -13,3 +13,10 @@ class SessionNotInProgressError(ConflictError):
 
     def __init__(self):
         super().__init__("La sesión ya terminó y no se puede modificar")
+
+
+class SessionNotFinishedError(ConflictError):
+    code = "session_not_finished"
+
+    def __init__(self):
+        super().__init__("La sesión sigue en curso; termínala antes de corregir su registro")

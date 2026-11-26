@@ -1,7 +1,8 @@
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
+from typing import Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.core.schemas import KilogramsTotal, WeightKg
 from app.modules.exercises import ExerciseSummary
@@ -46,12 +47,82 @@ class SessionExerciseCreate(BaseModel):
     exercise_id: uuid.UUID
 
 
+TARGET_FIELDS = (
+    "target_sets",
+    "target_reps_min",
+    "target_reps_max",
+    "target_weight_kg",
+    "rest_seconds",
+    "notes",
+)
+
+
+class SessionExerciseTargetsInput(BaseModel):
+    """The six editable targets of a session exercise; all optional, null clears a value."""
+
+    target_sets: int | None = Field(default=None, gt=0, le=100)
+    target_reps_min: int | None = Field(default=None, gt=0, le=1000)
+    target_reps_max: int | None = Field(default=None, gt=0, le=1000)
+    target_weight_kg: WeightKg | None = None
+    rest_seconds: int | None = Field(default=None, ge=0, le=3600)
+    notes: str | None = None
+
+    @model_validator(mode="after")
+    def check_rep_range(self) -> Self:
+        if (
+            self.target_reps_min is not None
+            and self.target_reps_max is not None
+            and self.target_reps_min > self.target_reps_max
+        ):
+            raise ValueError("target_reps_min no puede ser mayor que target_reps_max")
+        return self
+
+
+class LoggedSet(BaseModel):
+    reps: int = Field(gt=0, le=1000)
+    weight_kg: WeightKg
+    feeling: Feeling
+    comment: str | None = None
+
+
+class LoggedExercise(SessionExerciseTargetsInput):
+    exercise_id: uuid.UUID
+    position: int = Field(gt=0, le=1000)
+    sets: list[LoggedSet] = []
+
+
+class SessionLogUpdate(BaseModel):
+    """A workout registered after the fact: dates, notes and everything that was done."""
+
+    started_at: AwareDatetime
+    finished_at: AwareDatetime | None = None
+    notes: str | None = None
+    exercises: list[LoggedExercise] = []
+
+    @field_validator("started_at")
+    @classmethod
+    def reject_future_start(cls, value: datetime) -> datetime:
+        if value > datetime.now(UTC):
+            raise ValueError("La fecha de inicio no puede estar en el futuro")
+        return value
+
+    @model_validator(mode="after")
+    def check_finish_after_start(self) -> Self:
+        if self.finished_at is not None and self.finished_at < self.started_at:
+            raise ValueError("finished_at no puede ser anterior a started_at")
+        return self
+
+
+class SessionLogCreate(SessionLogUpdate):
+    routine_day_id: uuid.UUID
+
+
 class SessionExerciseTarget(BaseModel):
-    target_sets: int
-    target_reps_min: int
-    target_reps_max: int
+    target_sets: int | None
+    target_reps_min: int | None
+    target_reps_max: int | None
     target_weight_kg: WeightKg | None
-    rest_seconds: int
+    rest_seconds: int | None
     notes: str | None
 
 

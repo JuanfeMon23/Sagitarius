@@ -1,8 +1,9 @@
 import uuid
 from collections.abc import Sequence
+from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import distinct, func, select, update
+from sqlalchemy import delete, distinct, func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.core.exceptions import NotFoundError
@@ -11,6 +12,7 @@ from app.modules.exercises import Exercise
 from app.modules.routines import RoutineDay, RoutineDayExercise
 from app.modules.sessions.exceptions import ActiveSessionExistsError
 from app.modules.sessions.models import SessionExercise, SessionStatus, SetLog, WorkoutSession
+from app.modules.sessions.schemas import TARGET_FIELDS, LoggedExercise
 
 
 class SessionRepository(BaseRepository):
@@ -57,10 +59,83 @@ class SessionRepository(BaseRepository):
                     session_id=workout_session.id,
                     exercise_id=day_exercise.exercise_id,
                     position=position,
+                    **{field: getattr(day_exercise, field) for field in TARGET_FIELDS},
                 )
             )
         await self.session.flush()
         return workout_session
+
+    async def create_logged_session(
+        self,
+        day: RoutineDay,
+        *,
+        started_at: datetime,
+        finished_at: datetime,
+        notes: str | None,
+        exercises: Sequence[LoggedExercise],
+    ) -> WorkoutSession:
+        """Insert an already finished session (no clash with the in-progress index)."""
+        workout_session = WorkoutSession(
+            routine_day_id=day.id,
+            day_name=day.name,
+            day_focus=day.focus,
+            started_at=started_at,
+            finished_at=finished_at,
+            status=SessionStatus.FINISHED,
+            notes=notes,
+        )
+        self.session.add(workout_session)
+        await self.session.flush()
+        await self.write_logged_exercises(workout_session.id, exercises)
+        return workout_session
+
+    async def replace_logged_session(
+        self,
+        workout_session: WorkoutSession,
+        *,
+        started_at: datetime,
+        finished_at: datetime,
+        notes: str | None,
+        exercises: Sequence[LoggedExercise],
+    ) -> None:
+        """Overwrite dates, notes, exercises, targets and sets of a finished session."""
+        await self.session.execute(
+            delete(SessionExercise).where(SessionExercise.session_id == workout_session.id)
+        )
+        workout_session.started_at = started_at
+        workout_session.finished_at = finished_at
+        workout_session.notes = notes
+        await self.session.flush()
+        await self.write_logged_exercises(workout_session.id, exercises)
+
+    async def write_logged_exercises(
+        self, session_id: uuid.UUID, exercises: Sequence[LoggedExercise]
+    ) -> None:
+        for logged in exercises:
+            session_exercise = SessionExercise(
+                session_id=session_id,
+                exercise_id=logged.exercise_id,
+                position=logged.position,
+                **{field: getattr(logged, field) for field in TARGET_FIELDS},
+            )
+            self.session.add(session_exercise)
+            await self.session.flush()
+            for set_number, logged_set in enumerate(logged.sets, start=1):
+                self.session.add(
+                    SetLog(
+                        session_exercise_id=session_exercise.id,
+                        set_number=set_number,
+                        reps=logged_set.reps,
+                        weight_kg=logged_set.weight_kg,
+                        feeling=logged_set.feeling,
+                        comment=logged_set.comment,
+                    )
+                )
+        await self.session.flush()
+
+    async def get_exercises_by_ids(self, exercise_ids: Sequence[uuid.UUID]) -> list[Exercise]:
+        rows = await self.session.scalars(select(Exercise).where(Exercise.id.in_(exercise_ids)))
+        return list(rows.all())
 
     async def finish_workout_session(self, workout_session: WorkoutSession) -> None:
         workout_session.finished_at = func.now()
@@ -153,20 +228,6 @@ class SessionRepository(BaseRepository):
             select(func.count())
             .select_from(SetLog)
             .where(SetLog.session_exercise_id == session_exercise_id)
-        )
-
-    async def get_target(
-        self, day_id: uuid.UUID | None, exercise_id: uuid.UUID
-    ) -> RoutineDayExercise | None:
-        if day_id is None:
-            return None
-        return await self.session.scalar(
-            select(RoutineDayExercise)
-            .where(
-                RoutineDayExercise.day_id == day_id, RoutineDayExercise.exercise_id == exercise_id
-            )
-            .order_by(RoutineDayExercise.position)
-            .limit(1)
         )
 
     # Sets
