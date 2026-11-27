@@ -6,6 +6,7 @@ if (!apiOrigin) {
 }
 
 const nextConfig: NextConfig = {
+  output: 'standalone',
   transpilePackages: ['virgo'],
   images: {
     remotePatterns: [{ protocol: 'https', hostname: 'raw.githubusercontent.com' }],
