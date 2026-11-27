@@ -9,3 +9,4 @@
 | `OrderRequest` | `ids: list[str]` | routines | Cuerpo de reordenar |
 | `BaseRepository` | `get_or_raise`, `next_position`, `reorder`, `commit` | todos los repositories | Genéricos de consulta/escritura (reordenar con únicos diferibles) |
 | `get_session` | dependencia FastAPI | todos | Una sesión async por request |
+| `health_router`, `check_database`, `HealthRead`, `DatabaseUnavailableError` | `GET /api/v1/health`; `check_database(session)` | healthcheck de contenedores (infra) | Salud del API con `SELECT 1`; 503 `database_unavailable` si la BD no responde |

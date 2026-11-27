@@ -32,6 +32,11 @@ class UnprocessableError(AppError):
     code = "unprocessable"
 
 
+class DatabaseUnavailableError(AppError):
+    status_code = 503
+    code = "database_unavailable"
+
+
 def build_error_body(code: str, message: str, details: object = None) -> dict:
     return {"code": code, "message": message, "details": details}
 

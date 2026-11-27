@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
 from app.core.exceptions import register_exception_handlers
+from app.core.health import router as health_router
 from app.modules.exercises.router import router as exercises_router
 from app.modules.progress.router import router as progress_router
 from app.modules.progress.router import template_router
@@ -23,6 +24,7 @@ def create_app() -> FastAPI:
 
     api_v1 = APIRouter(prefix="/api/v1")
     for router in (
+        health_router,
         exercises_router,
         routines_router,
         sessions_router,

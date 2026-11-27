@@ -17,6 +17,14 @@ ERROR_RESPONSES = {
     422: {"model": ErrorResponse},
 }
 
+
+class HealthRead(BaseModel):
+    status: str
+    database: str
+
+
+ERROR_RESPONSES_UNAVAILABLE = {503: {"model": ErrorResponse}}
+
 _as_json_number = PlainSerializer(float, return_type=float, when_used="json")
 
 # Kilograms entered by the user: non-negative, fits Numeric(6, 2); serialized as a JSON number.
